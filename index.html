@@ -212,28 +212,21 @@ document.querySelectorAll('#nav button').forEach(b=>b.setAttribute('aria-selecte
 document.addEventListener('click',e=>{const b=e.target.closest('[data-go]');if(b)go(b.dataset.go)});
 $('#theme').onclick=()=>{const r=document.documentElement,dark=getComputedStyle(r).getPropertyValue('--bg').trim()==='#0a092d';r.dataset.theme=dark?'light':'dark'};
 
-// Aufgaben (PDF, nur Besitzer)
-let T=[],DB=null,AS=null,owner=false;
-function showTasks(){const o=$('#tasks');
-if(!T.length){o.innerHTML=`<div class="card">${DB?'Noch keine Aufgaben – bald kommen neue PDFs! ':'Die Aufgaben werden geladen. Erscheint nichts, sind die PDFs für dich gerade nicht abrufbar: Melde dich bei Claude an oder frag die Person, die dir den Link gegeben hat.'}</div>`;return}
-o.innerHTML=T.map(x=>`<div class="card"><span class="tag">${esc(x.c||'Allgemein')}</span><h3>${esc(x.t)}</h3><div class="row"><a class="btn p" href="/_blob/${esc(x.asset)}" target="_blank" rel="noopener">PDF öffnen</a>${owner&&AS?`<button class="btn d" data-delt="${esc(x.id)}" data-a="${esc(x.asset)}" aria-label="Löschen"></button>`:''}</div></div>`).join('')}
-(async()=>{try{if(!window.claude)return showTasks();
-const u=await claude.use('user');owner=!!(u&&(u.isOwner()||u.canEdit()));
-DB=await claude.use('db');if(owner)AS=await claude.use('assets');
-if(DB)DB.collection('site').onSnapshot(q=>{SITE={};q.docs.forEach(d=>{SITE[d.id]=d.data()});renderSite()},()=>renderSite());
-$('#ownerBox').hidden=!(owner&&DB&&AS);
-if(DB){const t=setTimeout(showTasks,10000);DB.collection('aufgaben').orderBy('created','desc').onSnapshot(q=>{clearTimeout(t);T=q.docs.map(d=>({id:d.id,...d.data()}));showTasks()},()=>showTasks())}
-showTasks()}catch(e){showTasks()}})();
-$('#addT').onclick=async()=>{const t=$('#at').value.trim(),f=$('#af').files[0],m=$('#upmsg');
-if(!t||!f){m.textContent='Bitte Titel und PDF auswählen.';return}
-if(f.type!=='application/pdf'){m.textContent='Nur PDF-Dateien sind erlaubt.';return}
-m.textContent='Lädt hoch …';
-try{const r=await AS.upload(f);await DB.collection('aufgaben').doc('a'+Date.now()).set({t,c:$('#ac').value.trim(),asset:r.id,created:Date.now()});['at','ac','af'].forEach(i=>$('#'+i).value='');m.textContent='✓ Hochgeladen!'}
-catch(e){m.textContent='Das hat nicht geklappt: '+(e.message||e.code||'Fehler')}};
-document.addEventListener('click',async e=>{const d=e.target.closest('[data-delt]');
-if(d&&confirm('Aufgabe wirklich löschen?')){try{await DB.collection('aufgaben').doc(d.dataset.delt).delete();await AS.delete(d.dataset.a)}catch(x){alert('Löschen hat nicht geklappt.')}}
-const f=e.target.closest('[data-delf]');if(f&&confirm('Formel wirklich löschen?')){D.forms.splice(+f.dataset.delf,1);save();showForms()}});
-
+// Aufgaben (PDF) – einfache Links
+function showTasks(){
+  const o = $('#tasks');
+  if(!o) return;
+  o.innerHTML = `
+    <div class="card">
+      <h3>Aufgabenblätter (PDF)</h3>
+      <p>Hier kannst du die Aufgaben herunterladen:</p>
+      <ul>
+        <li><a href="serienschaltung-aufgaben.pdf" target="_blank">Aufgabenblatt Serienschaltung (PDF)</a></li>
+        <li><a href="parallelschaltung-aufgaben.pdf" target="_blank">Aufgabenblatt Parallelschaltung (PDF)</a></li>
+      </ul>
+    </div>
+  `;
+}
 // Formeln mit Brüchen
 const OP='(?:\\([^()]+\\)|[\\wÄÖÜäöüΩφπΔ₀-₉²³√.,]+)',FR=new RegExp('('+OP+')/('+OP+')','g'),un=x=>x.replace(/^\((.*)\)$/,'$1');
 function fmt(x){let o='',l=0,m;FR.lastIndex=0;while((m=FR.exec(x))){o+=esc(x.slice(l,m.index))+`<span class="fr"><span>${esc(un(m[1]))}</span><span>${esc(un(m[2]))}</span></span>`;l=FR.lastIndex}return o+esc(x.slice(l))}
